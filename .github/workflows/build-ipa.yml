@@ -86,18 +86,28 @@ jobs:
         run: |
           PREFIX="$PREFIX" ./make-cross-file.sh
           CMAKE_BIN="$(command -v cmake)"
-          python3 - "$CMAKE_BIN" cross-ios-arm64.txt <<'PY'
-          import pathlib, sys
-          cmake, filename = sys.argv[1:]
+          test -s "$PREFIX/lib/libucontext.a"
+          python3 - "$CMAKE_BIN" "$PREFIX" cross-ios-arm64.txt <<'PY'
+          import pathlib, re, sys
+          cmake, prefix, filename = sys.argv[1:]
           path = pathlib.Path(filename)
           content = path.read_text()
-          marker = "[binaries]\n"
+          marker = "[binaries]\\n"
           if marker not in content:
               raise SystemExit("cross file has no [binaries] section")
-          content = content.replace(marker, marker + f"cmake = '{cmake}'\n", 1)
+          content = content.replace(marker, marker + f"cmake = '{cmake}'\\n", 1)
+          # QEMU's final dylib is linked with clang++ because it contains
+          # Objective-C sources. The upstream cross-file only adds libucontext
+          # to C and Objective-C link args, so add it to C++ as well.
+          pattern = r"(?m)^(cpp_link_args\\s*=\\s*\\[)([^\\]]*)(\\])$"
+          match = re.search(pattern, content)
+          if not match:
+              raise SystemExit("cross file has no cpp_link_args array")
+          additions = f", '-L{prefix}/lib', '-lucontext'"
+          content = content[:match.start()] + match.group(1) + match.group(2) + additions + match.group(3) + content[match.end():]
           path.write_text(content)
           PY
-          grep -A4 '^\[binaries\]' cross-ios-arm64.txt
+          grep -E '^(cmake|cpp_link_args)' cross-ios-arm64.txt
           test -x "$CMAKE_BIN"
 
       - name: Build QEMU-based iPhone emulator library
