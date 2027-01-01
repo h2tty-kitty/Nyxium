@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 90
     env:
       PREFIX: ${{ github.workspace }}/upstream/prefix
@@ -57,7 +57,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: upstream/prefix
-          key: nyxium-iosdeps-${{ runner.os }}-${{ hashFiles('upstream/scripts/build-ios-deps.sh') }}-xcode27
+          key: nyxium-iosdeps-${{ runner.os }}-${{ hashFiles('upstream/scripts/build-ios-deps.sh') }}-xcode15
 
       - name: Build iOS dependencies
         if: steps.cache-prefix.outputs.cache-hit != 'true'
