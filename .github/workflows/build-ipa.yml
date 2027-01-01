@@ -1,6 +1,11 @@
 name: Build Nyxium embedded iPhone VM
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-ipa.yml'
+      - 'README.md'
   workflow_dispatch:
     inputs:
       build_label:
