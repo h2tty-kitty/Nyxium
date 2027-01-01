@@ -43,3 +43,6 @@ Nyxium's build fetches and compiles these upstream projects rather than copying 
 - [InfernoFSPatcher](https://github.com/gzz2000/InfernoFSPatcher) — AGPL-3.0
 
 Their licences and notices remain applicable. Nyxium is an unofficial community project and is not affiliated with Apple or the upstream authors.
+
+
+The build workflow pins the upstream source revisions used for each IPA build so the emulator build is repeatable.
