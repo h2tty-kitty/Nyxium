@@ -5,15 +5,6 @@ private enum NyxiumTab: String, CaseIterable {
     case environment = "Environment"
     case packages = "Packages"
     case settings = "Settings"
-
-    var symbol: String {
-        switch self {
-        case .home: return "square.grid.2x2.fill"
-        case .environment: return "desktopcomputer"
-        case .packages: return "shippingbox.fill"
-        case .settings: return "gearshape.fill"
-        }
-    }
 }
 
 struct ContentView: View {
@@ -38,43 +29,42 @@ struct ContentView: View {
     }
 }
 
-private struct Screen: View {
-    let title: String
-    let subtitle: String
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    Text(subtitle)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    content
-                }
-                .padding()
-            }
-            .background(Color(uiColor: .systemBackground))
-            .navigationTitle(title)
-        }
-    }
-    @ViewBuilder var content: some View { EmptyView() }
-}
-
 private struct HomeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("NYXIUM").font(.system(size: 13, weight: .bold, design: .rounded)).tracking(3).foregroundStyle(.cyan)
-                        Text("Your device.
-Your workspace.")
+                        Text("NYXIUM")
+                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .tracking(3)
+                            .foregroundStyle(.cyan)
+                        Text("Your device.\nYour workspace.")
                             .font(.system(size: 34, weight: .bold, design: .rounded))
                         Text("A native iOS workspace shell.")
                             .foregroundStyle(.secondary)
                     }
                     .padding(.top, 18)
 
-                    statusCard
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            Label("Nyxium status", systemImage: "circle.dotted")
+                                .font(.headline)
+                            Spacer()
+                            Text("EARLY BUILD")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(.cyan)
+                        }
+                        Text("No virtual OS is running")
+                            .font(.title3.weight(.semibold))
+                        Text("This build does not claim jailbreak, root, or CloudOS access.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.cyan.opacity(0.10), in: RoundedRectangle(cornerRadius: 20))
+                    .overlay(RoundedRectangle(cornerRadius: 20).stroke(.cyan.opacity(0.25)))
 
                     HStack(spacing: 12) {
                         quickCard("Environment", detail: "Runtime status", icon: "desktopcomputer")
@@ -94,30 +84,8 @@ Your workspace.")
                 .padding()
             }
             .background(Color(uiColor: .systemBackground))
-            .navigationBarHidden(true)
+            .toolbar(.hidden, for: .navigationBar)
         }
-    }
-
-    private var statusCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Label("Nyxium status", systemImage: "circle.dotted")
-                    .font(.headline)
-                Spacer()
-                Text("EARLY BUILD")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(.cyan)
-            }
-            Text("No virtual OS is running")
-                .font(.title3.weight(.semibold))
-            Text("This build does not claim jailbreak, root, or CloudOS access.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.cyan.opacity(0.10), in: RoundedRectangle(cornerRadius: 20))
-        .overlay(RoundedRectangle(cornerRadius: 20).stroke(.cyan.opacity(0.25)))
     }
 
     private func quickCard(_ title: String, detail: String, icon: String) -> some View {
