@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 90
     env:
       PREFIX: ${{ github.workspace }}/upstream/prefix
