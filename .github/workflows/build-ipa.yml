@@ -71,15 +71,25 @@ jobs:
         run: |
           PREFIX="$PREFIX" ./make-cross-file.sh
           CMAKE_BIN="$(command -v cmake)"
-          printf "[binaries]\ncmake = '%s'\n" "$CMAKE_BIN" > meson-native.ini
-          cat meson-native.ini
+          python3 - "$CMAKE_BIN" cross-ios-arm64.txt <<'PY'
+          import pathlib, sys
+          cmake, filename = sys.argv[1:]
+          path = pathlib.Path(filename)
+          content = path.read_text()
+          marker = "[binaries]\n"
+          if marker not in content:
+              raise SystemExit("cross file has no [binaries] section")
+          content = content.replace(marker, marker + f"cmake = '{cmake}'\n", 1)
+          path.write_text(content)
+          PY
+          grep -A4 '^\[binaries\]' cross-ios-arm64.txt
+          test -x "$CMAKE_BIN"
 
       - name: Build QEMU-based iPhone emulator library
         working-directory: upstream
         run: |
           meson setup build/inferno inferno-src \
             --cross-file=cross-ios-arm64.txt \
-            --native-file=meson-native.ini \
             -Dbuildtype=release -Dprefix="$PREFIX" \
             -Dshared_lib=true -Db_staticpic=true -Dwerror=false \
             -Dkvm=disabled -Dhvf=disabled -Dwhpx=disabled \
