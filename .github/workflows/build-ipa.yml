@@ -72,8 +72,11 @@ jobs:
           curl -fL --retry 3 -o lz4.tar.gz https://github.com/lz4/lz4/archive/refs/tags/v1.10.0.tar.gz
           mkdir -p .deps-build/lz4
           tar -xf lz4.tar.gz -C .deps-build/lz4 --strip-components=1
-          make -C .deps-build/lz4/lib lib-release CC="$CC" AR="$AR" BUILD_SHARED=no BUILD_STATIC=yes
-          make -C .deps-build/lz4/lib install PREFIX="$PREFIX" LIBDIR="$PREFIX/lib" INCLUDEDIR="$PREFIX/include" PKGCONFIGDIR="$PREFIX/lib/pkgconfig" CC="$CC" AR="$AR" BUILD_SHARED=no BUILD_STATIC=yes
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          IOS_CC="clang -arch arm64 -isysroot $SDK -mios-version-min=16.0"
+          IOS_AR="$(xcrun --sdk iphoneos --find ar)"
+          make -C .deps-build/lz4/lib lib-release CC="$IOS_CC" AR="$IOS_AR" CFLAGS="-O2 -I$PREFIX/include" BUILD_SHARED=no BUILD_STATIC=yes
+          make -C .deps-build/lz4/lib install PREFIX="$PREFIX" LIBDIR="$PREFIX/lib" INCLUDEDIR="$PREFIX/include" PKGCONFIGDIR="$PREFIX/lib/pkgconfig" CC="$IOS_CC" AR="$IOS_AR" CFLAGS="-O2 -I$PREFIX/include" BUILD_SHARED=no BUILD_STATIC=yes
           test -s "$PREFIX/lib/liblz4.a"
           test -s "$PREFIX/lib/pkgconfig/liblz4.pc"
           PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig" pkg-config --modversion liblz4
