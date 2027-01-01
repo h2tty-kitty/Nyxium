@@ -51,6 +51,8 @@ jobs:
         run: |
           brew install cmake meson ninja pkg-config autoconf automake libtool m4 qemu ldid
           echo "$(brew --prefix m4)/bin" >> "$GITHUB_PATH"
+          command -v cmake
+          cmake --version
 
       - name: Cache iOS dependencies
         id: cache-prefix
@@ -66,13 +68,18 @@ jobs:
 
       - name: Generate iOS cross-file
         working-directory: upstream
-        run: PREFIX="$PREFIX" ./make-cross-file.sh
+        run: |
+          PREFIX="$PREFIX" ./make-cross-file.sh
+          CMAKE_BIN="$(command -v cmake)"
+          printf "[binaries]\ncmake = '%s'\n" "$CMAKE_BIN" > meson-native.ini
+          cat meson-native.ini
 
       - name: Build QEMU-based iPhone emulator library
         working-directory: upstream
         run: |
           meson setup build/inferno inferno-src \
             --cross-file=cross-ios-arm64.txt \
+            --native-file=meson-native.ini \
             -Dbuildtype=release -Dprefix="$PREFIX" \
             -Dshared_lib=true -Db_staticpic=true -Dwerror=false \
             -Dkvm=disabled -Dhvf=disabled -Dwhpx=disabled \
