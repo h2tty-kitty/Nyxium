@@ -1,56 +1,101 @@
-name: Build Nyxium IPA
+name: Build Nyxium embedded iPhone VM
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      build_label:
+        description: "Optional label for this build"
+        required: false
+        default: "nightly"
 
 permissions:
   contents: read
 
+concurrency:
+  group: nyxium-embedded-vm-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      PREFIX: ${{ github.workspace }}/upstream/prefix
+      INFERNO_KEYMAPS: /opt/homebrew/share/qemu/keymaps
     steps:
-      - name: Checkout
+      - name: Checkout Nyxium
         uses: actions/checkout@v4
 
       - name: Select Xcode
         run: |
-          sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer || true
+          sudo xcode-select -s /Applications/Xcode.app
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
-
-      - name: Generate Xcode project
-        run: xcodegen generate
-
-      - name: Build unsigned app
+      - name: Checkout embedded emulator source
         run: |
-          xcodebuild \
-            -project Nyxium.xcodeproj \
-            -scheme Nyxium \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath build/DerivedData \
-            CODE_SIGNING_ALLOWED=NO \
-            build
+          git clone https://github.com/MakrSas/Inferno-iOS.git upstream
+          git -C upstream checkout 4bc39702871f5a118d96acbad4df7a675ddf14e0
+          git clone -b ios https://github.com/MakrSas/Inferno.git upstream/inferno-src
+          git -C upstream/inferno-src checkout b76fa575831d94a80db169ffb3c76d9094a648bd
+          mkdir -p upstream/tools
+          git clone https://github.com/gzz2000/InfernoFSPatcher.git upstream/tools/InfernoFSPatcher
+          git -C upstream/tools/InfernoFSPatcher checkout 106003fd4b980ea8c2ba250ea3284556f2d89762
 
-      - name: Package unsigned IPA
+      - name: Install build tools
         run: |
-          APP_PATH="build/DerivedData/Build/Products/Release-iphoneos/Nyxium.app"
-          test -d "$APP_PATH"
+          brew install meson ninja pkg-config autoconf automake libtool m4 qemu ldid
+          echo "$(brew --prefix m4)/bin" >> "$GITHUB_PATH"
+
+      - name: Cache iOS dependencies
+        id: cache-prefix
+        uses: actions/cache@v4
+        with:
+          path: upstream/prefix
+          key: nyxium-iosdeps-${{ runner.os }}-${{ hashFiles('upstream/scripts/build-ios-deps.sh') }}-xcode27
+
+      - name: Build iOS dependencies
+        if: steps.cache-prefix.outputs.cache-hit != 'true'
+        working-directory: upstream
+        run: PREFIX="$PREFIX" JOBS=3 scripts/build-ios-deps.sh
+
+      - name: Generate iOS cross-file
+        working-directory: upstream
+        run: PREFIX="$PREFIX" ./make-cross-file.sh
+
+      - name: Build QEMU-based iPhone emulator library
+        working-directory: upstream
+        run: |
+          meson setup build/inferno inferno-src \
+            --cross-file=cross-ios-arm64.txt \
+            -Dbuildtype=release -Dprefix="$PREFIX" \
+            -Dshared_lib=true -Db_staticpic=true -Dwerror=false \
+            -Dkvm=disabled -Dhvf=disabled -Dwhpx=disabled \
+            -Dcocoa=disabled -Dgtk=disabled -Dsdl=disabled -Dcurses=disabled \
+            -Dcoreaudio=disabled -Dcurl=disabled -Dlibssh=disabled -Dbzip2=disabled \
+            -Dvnc=enabled -Dvnc_jpeg=disabled -Dvnc_sasl=disabled \
+            -Dtools=disabled -Dcoroutine_backend=ucontext
+          ninja -C build/inferno libqemu-aarch64-softmmu.dylib
+
+      - name: Build embedded emulator IPA
+        working-directory: upstream/app
+        env:
+          GITHUB_ACTIONS: "true"
+        run: ./build.sh
+
+      - name: Rebrand app as Nyxium
+        run: |
           mkdir -p build/Payload
-          cp -R "$APP_PATH" build/Payload/
+          ditto -x -k upstream/app/Inferno.ipa build
+          APP="build/Payload/Inferno.app"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Nyxium" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleName Nyxium" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier app.nyxium.virtualphone" "$APP/Info.plist"
           cd build
-          /usr/bin/zip -r Nyxium-unsigned.ipa Payload
+          /usr/bin/zip -qry Nyxium-unsigned.ipa Payload
+          test -s Nyxium-unsigned.ipa
 
-      - name: Upload IPA artifact
+      - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
         with:
           name: Nyxium-unsigned-ipa
